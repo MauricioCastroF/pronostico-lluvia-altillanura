@@ -84,6 +84,11 @@ def _get(url, params, timeout=30, reintentos=3):
     return {"error": True, "reason": "timeout"}
 
 
+def es_error(js):
+    """La API devuelve una lista cuando se consultan varias coordenadas."""
+    return isinstance(js, dict) and bool(js.get("error"))
+
+
 def rodada(model_id):
     """Hora de inicializacion de la ultima corrida (meta.json)."""
     try:
@@ -115,7 +120,7 @@ def traer_deterministicos(puntos):
                 "daily": "precipitation_sum", "models": mid,
                 "forecast_days": DIAS, "timezone": TZ,
             })
-            if not js.get("error"):
+            if not es_error(js):
                 ok = (mid, js); break
         if ok is None:
             salida[etiqueta] = {"id": candidatos[0], "serie": None, "rodada": None}
@@ -144,7 +149,7 @@ def traer_ensembles(puntos):
                 "daily": "precipitation_sum", "models": mid,
                 "forecast_days": DIAS, "timezone": TZ,
             })
-            if not js.get("error"):
+            if not es_error(js):
                 ok = (mid, js); break
         if ok is None:
             salida[etiqueta] = {"id": candidatos[0], "media": None,
@@ -373,13 +378,13 @@ def descubrir():
             js = _get(URL_FC, {"latitude": 4.09, "longitude": -72.96,
                                "daily": "precipitation_sum", "models": mid,
                                "forecast_days": 1, "timezone": TZ})
-            print(f"  {et:18s} {mid:36s} {'OK' if not js.get('error') else 'FALLA'}")
+            print(f"  {et:18s} {mid:36s} {'OK' if not es_error(js) else 'FALLA'}")
     for et, cands in MODELOS_ENS:
         for mid in cands:
             js = _get(URL_ENS, {"latitude": 4.09, "longitude": -72.96,
                                 "daily": "precipitation_sum", "models": mid,
                                 "forecast_days": 1, "timezone": TZ})
-            print(f"  {et:18s} {mid:36s} {'OK' if not js.get('error') else 'FALLA'}")
+            print(f"  {et:18s} {mid:36s} {'OK' if not es_error(js) else 'FALLA'}")
 
 
 if __name__ == "__main__":
