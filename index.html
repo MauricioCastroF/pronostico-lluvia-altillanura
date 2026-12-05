@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pronóstico multimodelo de lluvia — Altillanura</title>
+<style>
+  :root { --bg:#ffffff; --fg:#111827; --mut:#6b7280; --line:#e5e7eb; --acc:#1267bf; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1115; --fg:#e8eaed; --mut:#9aa1ab; --line:#262b33; --acc:#5aa9e6; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-size:16px;
+         font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width:1180px; margin:0 auto; padding:28px 20px 56px; }
+  h1 { font-size:1.45rem; margin:0 0 4px; letter-spacing:-.01em; }
+  .sub { color:var(--mut); font-size:.92rem; margin:0 0 20px; }
+  .card { border:1px solid var(--line); border-radius:12px; padding:10px;
+          background:var(--bg); overflow:hidden; }
+  img { width:100%; height:auto; display:block; border-radius:6px; background:#fff; }
+  .meta { display:flex; flex-wrap:wrap; gap:14px; align-items:center;
+          margin-top:16px; font-size:.88rem; color:var(--mut); }
+  a { color:var(--acc); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  footer { margin-top:30px; padding-top:16px; border-top:1px solid var(--line);
+           font-size:.82rem; color:var(--mut); line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pronóstico multimodelo de lluvia</h1>
+  <p class="sub">Zona de influencia del ingenio — Altillanura, Meta · actualización automática diaria</p>
+
+  <div class="card">
+    <img id="tabla" alt="Tabla de pronóstico de lluvia diaria por modelo">
+  </div>
+
+  <div class="meta">
+    <span id="sello">Cargando…</span>
+    <a href="historico/">Histórico de corridas</a>
+    <a href="https://open-meteo.com">Fuente: Open-Meteo</a>
+  </div>
+
+  <footer>
+    Modelos determinísticos (ECMWF IFS/AIFS, GFS, ICON, GEM, ARPEGE, UKMO, JMA, CMA)
+    y ensembles con media y rango P10–P90. Los modelos sin corrida actualizada se
+    descartan y aparecen como «—». El histórico guarda la tabla y un CSV por día,
+    para contrastar después contra el registro de los pluviómetros de campo.
+  </footer>
+</div>
+<script>
+  // Evita la caché de GitHub Pages al refrescar
+  var img = document.getElementById('tabla');
+  img.src = 'pronostico_lluvia_ALL.png?v=' + Date.now();
+  img.onload = function () {
+    document.getElementById('sello').textContent =
+      'Consultado: ' + new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' });
+  };
+  img.onerror = function () {
+    document.getElementById('sello').textContent =
+      'Aún no hay tabla generada. Ejecute el workflow «Pronostico diario de lluvia» en la pestaña Actions.';
+  };
+</script>
+</body>
+</html>
