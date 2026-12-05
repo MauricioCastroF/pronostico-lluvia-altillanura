@@ -38,23 +38,42 @@ DIAS = 5
 
 # Identificadores candidatos: se prueba en orden y se usa el primero que responda
 MODELOS_DET = [
-    ("ECMWF IFS 9km",   ["ecmwf_ifs", "ecmwf_ifs_hres", "ecmwf_ifs009"]),
+    ("ECMWF IFS 9km",   ["ecmwf_ifs"]),
     ("ECMWF IFS 0.25°", ["ecmwf_ifs025"]),
-    ("ECMWF AIFS",      ["ecmwf_aifs025_single", "ecmwf_aifs025"]),
-    ("GFS",             ["gfs_global", "gfs_seamless"]),
-    ("ICON",            ["icon_global", "icon_seamless"]),
-    ("GEM",             ["gem_global", "gem_seamless"]),
-    ("ARPEGE",          ["meteofrance_arpege_world", "arpege_world"]),
-    ("UKMO",            ["ukmo_global_deterministic_10km", "ukmo_seamless"]),
-    ("JMA",             ["jma_gsm", "jma_seamless"]),
+    ("ECMWF AIFS",      ["ecmwf_aifs025_single"]),
+    ("GFS",             ["gfs013", "gfs_seamless", "gfs_global"]),
+    ("ICON",            ["dwd_icon", "icon_global"]),
+    ("GEM",             ["cmc_gem_gdps", "gem_global"]),
+    ("ARPEGE",          ["meteofrance_arpege_world025", "meteofrance_arpege_world"]),
+    ("UKMO",            ["ukmo_global_deterministic_10km"]),
+    ("JMA",             ["jma_gsm"]),
     ("CMA",             ["cma_grapes_global"]),
 ]
+# Directorio de meta.json por modelo: NO coincide con el id de la API.
+META_DIRS = {
+    "ECMWF IFS 9km":   ["ecmwf_ifs"],
+    "ECMWF IFS 0.25°": ["ecmwf_ifs025"],
+    "ECMWF AIFS":      ["ecmwf_aifs025_single", "ecmwf_aifs025"],
+    "GFS":             ["ncep_gfs013", "ncep_gfs025", "gfs013", "gfs025"],
+    "ICON":            ["dwd_icon", "icon"],
+    "GEM":             ["cmc_gem_gdps", "gem_gdps"],
+    "ARPEGE":          ["meteofrance_arpege_world025", "meteofrance_arpege_world"],
+    "UKMO":            ["ukmo_global_deterministic_10km"],
+    "JMA":             ["jma_gsm"],
+    "CMA":             ["cma_grapes_global"],
+    "ENS ECMWF IFS":   ["ecmwf_ifs025"],
+    "ENS ECMWF AIFS":  ["ecmwf_aifs025_single", "ecmwf_aifs025"],
+    "ENS GEFS":        ["ncep_gefs025", "ncep_gefs05"],
+    "ENS ICON":        ["dwd_icon_eps", "dwd_icon_global_eps", "dwd_icon"],
+    "ENS GEM":         ["cmc_gem_geps", "gem_geps"],
+}
+
 MODELOS_ENS = [
     ("ENS ECMWF IFS",   ["ecmwf_ifs025"]),
-    ("ENS ECMWF AIFS",  ["ecmwf_aifs025_single", "ecmwf_aifs025"]),
-    ("ENS GEFS",        ["gfs025", "gfs_seamless", "gfs05"]),
-    ("ENS ICON",        ["icon_global", "icon_seamless"]),
-    ("ENS GEM",         ["gem_global"]),
+    ("ENS ECMWF AIFS",  ["ecmwf_aifs025_single"]),
+    ("ENS GEFS",        ["ncep_gefs025", "gfs025", "gfs05"]),
+    ("ENS ICON",        ["dwd_icon_global_eps", "dwd_icon_seamless_eps"]),
+    ("ENS GEM",         ["cmc_gem_geps", "gem_global"]),
 ]
 
 URL_FC  = "https://api.open-meteo.com/v1/forecast"
@@ -89,18 +108,23 @@ def es_error(js):
     return isinstance(js, dict) and bool(js.get("error"))
 
 
-def rodada(model_id):
-    """Hora de inicializacion de la ultima corrida (meta.json)."""
-    try:
-        with urllib.request.urlopen(URL_META.format(m=model_id), timeout=20) as r:
-            meta = json.loads(r.read().decode())
-        t = meta.get("last_run_initialisation_time")
-        if t is None:
-            return None
-        dt = datetime.fromtimestamp(int(t), tz=timezone.utc)
-        return dt
-    except Exception:
-        return None
+def rodada(etiqueta, model_id):
+    """Hora de inicializacion de la ultima corrida (meta.json).
+
+    El directorio de meta.json no coincide con el id de la API, asi que se
+    prueban varios candidatos. Devolver None significa "hora desconocida",
+    NO "modelo desactualizado": los datos se conservan igual.
+    """
+    for mid in META_DIRS.get(etiqueta, []) + [model_id]:
+        try:
+            with urllib.request.urlopen(URL_META.format(m=mid), timeout=20) as r:
+                meta = json.loads(r.read().decode())
+            t = meta.get("last_run_initialisation_time")
+            if t is not None:
+                return datetime.fromtimestamp(int(t), tz=timezone.utc)
+        except Exception:
+            continue
+    return None
 
 
 def fechas_objetivo():
@@ -134,7 +158,7 @@ def traer_deterministicos(puntos):
         serie = np.nanmean(np.array(mat), axis=0) if mat else None
         salida[etiqueta] = {"id": mid, "serie": serie,
                             "puntos": np.array(mat) if mat else None,
-                            "rodada": rodada(mid)}
+                            "rodada": rodada(etiqueta, mid)}
     return salida
 
 
@@ -174,7 +198,7 @@ def traer_ensembles(puntos):
             "media": np.nanmean(M, axis=0),
             "p10":   np.nanpercentile(M, 10, axis=0),
             "p90":   np.nanpercentile(M, 90, axis=0),
-            "rodada": rodada(mid),
+            "rodada": rodada(etiqueta, mid),
         }
     return salida
 
@@ -239,7 +263,7 @@ def render(det, ens, fechas, titulo, subtitulo, salida, consulta_utc, descartar_
                 fontweight="bold" if bold else "normal")
         # corrida
         if run is None:
-            rtxt, viejo = "—", True
+            rtxt, viejo = "s/d", False   # hora desconocida: se conservan los datos
         else:
             rtxt = f"{run.day:02d}/{run.month:02d} {run.hour:02d}Z"
             viejo = (run.date() < hoy_utc - timedelta(days=1))
